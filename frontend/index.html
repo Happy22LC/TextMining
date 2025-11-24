@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Children's Book Studio</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f8ff;
+        }
+        #status {
+            margin-top: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+        .output-box {
+            border: 1px solid #ccc;
+            padding: 12px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            background: #fffceb;
+            border-radius: 6px;
+        }
+        button:disabled {
+            opacity: 0.5;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>AI Children's Book Studio</h1>
+
+<!-- status -->
+<div id="status">Please select a book from the dropdown menu to begin.</div>
+<br>
+
+<!-- Book select -->
+<select id="bookSelect">
+    <option value="Alice">Alice in Wonderland</option>
+    <option value="PeterRabbit">The Tale of Peter Rabbit</option>
+</select>
+
+<button onclick="loadBook()" id="loadBtn">Load Book</button>
+
+
+<!-- SUMMARY -->
+<h3>Summary:</h3>
+<div>After loading the book, please click the Summarize button.</div>
+<button onclick="summarizeText()" id="summaryBtn" disabled>Summarize</button>
+<div id="summaryOutput" class="output-box"></div>
+
+
+<!-- Creative text -->
+<h3>Creative Text Generator:</h3>
+<input id="userPrompt" placeholder="Example : Write a new short adventure..." style="width: 260px;">
+<button onclick="generateText()" id="generateBtn" disabled>Generate</button>
+
+<div id="creativeOutput" class="output-box"></div>
+
+
+<script>
+let loadedText = "";
+
+//status massage
+
+function setStatus(msg, isError = false) {
+    const bar = document.getElementById("status");
+    bar.textContent = msg;
+    bar.style.color = isError ? "red" : "black";
+}
+
+//loading
+
+function setLoadingState(isLoading) {
+    document.getElementById("loadBtn").disabled = isLoading;
+    document.getElementById("summaryBtn").disabled = isLoading || !loadedText;
+    document.getElementById("generateBtn").disabled = isLoading || !loadedText;
+}
+
+// Load book
+
+async function loadBook() {
+    const book = document.getElementById("bookSelect").value;
+
+    setStatus("Loading book...");
+    setLoadingState(true);
+
+    try {
+        const res = await fetch(`http://127.0.0.1:5000/load_book?book=${book}`);
+        if (!res.ok) throw new Error("Server returned " + res.status);
+
+        const data = await res.json();
+
+        loadedText = data.text;
+        document.getElementById("summaryOutput").textContent = "";
+        document.getElementById("creativeOutput").textContent = "";
+
+        setStatus("Text Loaded successfully.");
+    }
+    catch (err) {
+        setStatus("Error loading book: " + err.message, true);
+    }
+
+    setLoadingState(false);
+}
+
+
+// Summary
+
+async function summarizeText() {
+    setStatus("Generating summary...");
+    setLoadingState(true);
+
+    try {
+        const res = await fetch("http://127.0.0.1:5000/summarize", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: loadedText })
+        });
+
+        if (!res.ok) throw new Error("Server returned " + res.status);
+
+        const data = await res.json();
+        document.getElementById("summaryOutput").textContent = data.summary;
+
+        setStatus("Summary generated.");
+    }
+    catch (err) {
+        setStatus("Error during summary: " + err.message, true);
+    }
+
+    setLoadingState(false);
+}
+
+
+// creative generation
+
+async function generateText() {
+    const prompt = document.getElementById("userPrompt").value;
+    if (!prompt) {
+        setStatus("Please enter a creative prompt.", true);
+        return;
+    }
+
+    setStatus("Generating creative text...");
+    setLoadingState(true);
+
+    try {
+        const res = await fetch("http://127.0.0.1:5000/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+
+            // key must be prompt, not request
+            body: JSON.stringify({ text: loadedText, prompt: prompt })
+        });
+
+        if (!res.ok) throw new Error("Server returned " + res.status);
+
+        const data = await res.json();
+        document.getElementById("creativeOutput").textContent = data.output;
+
+        setStatus("Creative text generated.");
+    }
+    catch (err) {
+        setStatus("Error during generation: " + err.message, true);
+    }
+
+    setLoadingState(false);
+}
+</script>
+
+</body>
+</html>
